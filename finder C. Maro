@@ -1,0 +1,193 @@
+-- ============================================
+-- CAPTAIN MARO FINDER v1.0
+-- Автоматический поиск Captain Maro в Sporewall
+-- ============================================
+
+local player = game.Players.LocalPlayer
+
+-- НАСТРОЙКИ
+local MIN_DIST = 20000
+local MAX_DIST = 60000
+local WAIT_LOAD = 25        -- секунд на прогрузку
+local MAX_ATTEMPTS = 20      -- максимальное количество попыток
+
+-- GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MaroFinder"
+screenGui.Parent = game.CoreGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Parent = screenGui
+mainFrame.Size = UDim2.new(0, 300, 0, 200)
+mainFrame.Position = UDim2.new(0.5, -150, 0.5, -100)
+mainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Draggable = true
+
+local corners = Instance.new("UICorner")
+corners.Parent = mainFrame
+corners.CornerRadius = UDim.new(0, 10)
+
+-- Заголовок
+local titleBar = Instance.new("Frame")
+titleBar.Parent = mainFrame
+titleBar.Size = UDim2.new(1, 0, 0, 35)
+titleBar.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+
+local title = Instance.new("TextLabel")
+title.Parent = titleBar
+title.Size = UDim2.new(1, -60, 1, 0)
+title.Position = UDim2.new(0, 10, 0, 0)
+title.Text = "🏴‍☠️ CAPTAIN MARO FINDER"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.BackgroundTransparency = 1
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Parent = titleBar
+closeBtn.Size = UDim2.new(0, 30, 1, 0)
+closeBtn.Position = UDim2.new(1, -30, 0, 0)
+closeBtn.Text = "✕"
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+
+-- Контент
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Parent = mainFrame
+statusLabel.Size = UDim2.new(1, -20, 0, 50)
+statusLabel.Position = UDim2.new(0, 10, 0, 50)
+statusLabel.Text = "⏹ Готов к поиску"
+statusLabel.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+
+local startBtn = Instance.new("TextButton")
+startBtn.Parent = mainFrame
+startBtn.Size = UDim2.new(0, 120, 0, 40)
+startBtn.Position = UDim2.new(0.5, -130, 0, 110)
+startBtn.Text = "🔍 НАЧАТЬ"
+startBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 100)
+
+local stopBtn = Instance.new("TextButton")
+stopBtn.Parent = mainFrame
+stopBtn.Size = UDim2.new(0, 120, 0, 40)
+stopBtn.Position = UDim2.new(0.5, 10, 0, 110)
+stopBtn.Text = "⏹ СТОП"
+stopBtn.BackgroundColor3 = Color3.fromRGB(150, 50, 50)
+stopBtn.Visible = false
+
+-- Переменные
+local isSearching = false
+local searchLoop = nil
+
+-- Функции
+local function isTransgressorPurchased()
+    local stats = player:FindFirstChild("stats")
+    if stats then
+        local stat = stats:FindFirstChild("transgressor")
+        if stat and stat.Value > 0 then
+            return true
+        end
+    end
+    return false
+end
+
+local function teleportToRandomSporewall()
+    local angle = math.rad(math.random(0, 360))
+    local distance = math.random(MIN_DIST, MAX_DIST)
+    local x = math.cos(angle) * distance
+    local z = math.sin(angle) * distance
+    local y = 150  -- высота, чтобы не упасть
+    
+    local char = player.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        char.HumanoidRootPart.CFrame = CFrame.new(x, y, z)
+    end
+    return distance
+end
+
+local function findTransgressor()
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        local name = obj.Name
+        if name == "Transgressor" or 
+           name == "CaptainMaro" or 
+           name == "transgressor" or
+           name:lower():find("transgressor") then
+            return obj
+        end
+    end
+    return nil
+end
+
+local function startSearch()
+    if isSearching then return end
+    
+    if isTransgressorPurchased() then
+        statusLabel.Text = "❌ Transgressor уже куплен!"
+        return
+    end
+    
+    isSearching = true
+    startBtn.Visible = false
+    stopBtn.Visible = true
+    statusLabel.Text = "🔍 Поиск Captain Maro..."
+    
+    searchLoop = task.spawn(function()
+        local attempts = 0
+        
+        while isSearching and attempts < MAX_ATTEMPTS do
+            attempts = attempts + 1
+            statusLabel.Text = "📍 Попытка " .. attempts .. "/" .. MAX_ATTEMPTS
+            
+            local distance = teleportToRandomSporewall()
+            statusLabel.Text = "📍 Попытка " .. attempts .. " | Дист: " .. math.floor(distance) .. " studs | Ждём..."
+            
+            task.wait(WAIT_LOAD)
+            
+            if not isSearching then break end
+            
+            statusLabel.Text = "🔎 Поиск..."
+            local transgressor = findTransgressor()
+            
+            if transgressor then
+                statusLabel.Text = "✅ НАШЁЛ Captain Maro!"
+                statusLabel.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+                
+                local char = player.Character
+                if char and char:FindFirstChild("HumanoidRootPart") and transgressor:IsA("BasePart") then
+                    char.HumanoidRootPart.CFrame = CFrame.new(transgressor.Position + Vector3.new(0, 10, 0))
+                end
+                
+                break
+            end
+        end
+        
+        if isSearching and attempts >= MAX_ATTEMPTS then
+            statusLabel.Text = "❌ Transgressor не найден за " .. MAX_ATTEMPTS .. " попыток"
+            statusLabel.BackgroundColor3 = Color3.fromRGB(100, 50, 50)
+        end
+        
+        startBtn.Visible = true
+        stopBtn.Visible = false
+        isSearching = false
+    end)
+end
+
+local function stopSearch()
+    if not isSearching then return end
+    isSearching = false
+    if searchLoop then task.cancel(searchLoop) end
+    statusLabel.Text = "⏹ Поиск остановлен"
+    statusLabel.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+    startBtn.Visible = true
+    stopBtn.Visible = false
+end
+
+-- Обработчики
+startBtn.MouseButton1Click:Connect(startSearch)
+stopBtn.MouseButton1Click:Connect(stopSearch)
+closeBtn.MouseButton1Click:Connect(function()
+    stopSearch()
+    screenGui:Destroy()
+end)
+
+print("✅ CAPTAIN MARO FINDER загружен!")
